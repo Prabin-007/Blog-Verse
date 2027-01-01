@@ -8,6 +8,11 @@ const signup = async (req, res) => {
       return res.status(400).json({ error: "All fields are required" });
     }
 
+    // An object such as { "$regex": "^a" } would run as a database query
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res.status(400).json({ error: "Email and password must be text" });
+    }
+
     const exists = await User.findOne({ email });
     if (exists) {
       return res.status(409).json({ error: "Email already registered" });
@@ -34,6 +39,10 @@ const signin = async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password)
     return res.status(400).json({ error: "Email and password are required" });
+
+  // An object such as { "$regex": "^a" } would run as a database query
+  if (typeof email !== "string" || typeof password !== "string")
+    return res.status(400).json({ error: "Email and password must be text" });
 
   const token = await User.matchPasswordAndGenerateToken(email, password);
   return res
