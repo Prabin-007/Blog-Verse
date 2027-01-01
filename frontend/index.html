@@ -2,9 +2,33 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>blog-app</title>
+    <title>Blog Verse</title>
+    <meta name="description" content="Read and write posts on Blog Verse." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Runs before the first paint, so the page never flashes in the wrong theme -->
+    <script>
+      (function () {
+        var savedTheme = null;
+        try {
+          savedTheme = localStorage.getItem("theme");
+        } catch {
+          // Storage can be blocked. The system setting is used instead.
+        }
+        var systemIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var systemTheme = systemIsDark ? "dark" : "light";
+        var hasSavedTheme = savedTheme === "light" || savedTheme === "dark";
+        document.documentElement.dataset.theme = hasSavedTheme ? savedTheme : systemTheme;
+      })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Schibsted+Grotesk:wght@400..700&display=swap"
+    />
   </head>
   <body>
     <div id="root"></div>

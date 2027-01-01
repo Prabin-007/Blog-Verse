@@ -1,113 +1,93 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import Navbar from "../components/Navbar";
-import api from "../utils/axios";
-import "./Auth.css";
+import { Link, Navigate, useLocation } from "react-router-dom";
+import AuthPanel from "../components/AuthPanel";
+import Button from "../components/Button";
+import ErrorMessage from "../components/ErrorMessage";
+import FormField from "../components/FormField";
+import GoogleSignInButton from "../components/GoogleSignInButton";
+import { useAuth } from "../context/useAuth";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import api, { getErrorMessage } from "../utils/api";
 
 export default function SignUp() {
-  const navigate = useNavigate();
-  const [form, setForm] = useState({ fullName: "", email: "", password: ""});
+  useDocumentTitle("Create account");
+  const { user, setUser } = useAuth();
+  const location = useLocation();
+  const [values, setValues] = useState({ fullName: "", email: "", password: "" });
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [profileImage,setProfileImage]=useState(null);
-  const handleChange = (e) =>
-    setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
+  const [isBusy, setIsBusy] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  // Covers both a new account, which is signed in at once, and someone signed in already
+  if (user) return <Navigate to={location.state?.from ?? "/"} replace />;
+
+  function handleChange(event) {
+    setValues({ ...values, [event.target.name]: event.target.value });
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
     setError("");
-    setLoading(true);
-
+    setIsBusy(true);
     try {
-      const fd = new FormData();
-      fd.append("fullName", form.fullName);
-      fd.append("email", form.email);
-      fd.append("password", form.password);
-      if (profileImage) fd.append("profileImage", profileImage);
-
-      await api.post("/auth/signup", fd);
-      navigate(`/signin`);
-
-    } catch (err) {
-      setError(err.response?.data?.error || "Something went wrong. Try again.");
-    } finally {
-      setLoading(false);
+      const response = await api.post("/auth/signup", values);
+      setUser(response.data.user);
+    } catch (signUpError) {
+      setError(getErrorMessage(signUpError));
+      setIsBusy(false);
     }
-  };
+  }
 
   return (
-    <div className="page">
-      <Navbar />
-      <div className="auth-wrap">
-        <div className="auth-card">
-          <h2 className="auth-title">Create account</h2>
+    <AuthPanel title="Create account">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <FormField
+          label="Full name"
+          name="fullName"
+          autoComplete="name"
+          maxLength={60}
+          value={values.fullName}
+          onChange={handleChange}
+          hint="Shown next to your posts and comments."
+          required
+        />
+        <FormField
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          value={values.email}
+          onChange={handleChange}
+          required
+        />
+        <FormField
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          minLength={8}
+          value={values.password}
+          onChange={handleChange}
+          hint="Use 8 characters or more."
+          required
+        />
+        <ErrorMessage message={error} />
+        <Button type="submit" isBusy={isBusy} busyText="Creating account" className="w-full">
+          Create account
+        </Button>
+      </form>
 
-          {error && <div className="auth-error">{error}</div>}
+      <GoogleSignInButton />
 
-          <form onSubmit={handleSubmit} className="auth-form">
-            <div className="field">
-              <label htmlFor="fullName">Full Name</label>
-              <input
-                type="text"
-                id="fullName"
-                name="fullName"
-                value={form.fullName}
-                onChange={handleChange}
-                placeholder="Your name"
-                required
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="email">Email address</label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value={form.email}
-                onChange={handleChange}
-                placeholder="you@example.com"
-                required
-              />
-              <span className="field-hint">We'll never share your email with anyone else.</span>
-            </div>
-
-            <div className="field">
-              <label htmlFor="password">Password</label>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                value={form.password}
-                onChange={handleChange}
-                placeholder="••••••••"
-                required
-              />
-            </div>
-            <div className="field">
-            <label htmlFor="profileImage">Profile Picture</label>
-            <input
-              type="file"
-              id="coverImage"
-              accept="image/*"
-              onChange={(e) => setProfileImage(e.target.files[0])}
-              className="file-input"
-            />
-            {profileImage && (
-              <span className="file-name">{profileImage.name}</span>
-            )}
-          </div>
-
-            <button type="submit" className="btn-submit" disabled={loading}>
-              {loading ? "Creating account…" : "Create account"}
-            </button>
-          </form>
-
-          <p className="auth-switch">
-            Already have an account? <Link to="/signin">Sign in</Link>
-          </p>
-        </div>
-      </div>
-    </div>
+      <p className="mt-6 text-sm text-muted">
+        Already have an account?{" "}
+        <Link
+          to="/signin"
+          state={location.state}
+          className="inline-block py-1 font-semibold text-ink underline underline-offset-4"
+        >
+          Sign in
+        </Link>
+      </p>
+    </AuthPanel>
   );
 }

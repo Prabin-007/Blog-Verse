@@ -1,24 +1,33 @@
-import { createContext, useState, useEffect } from "react";
-import api from "../utils/axios";
-
-export const AuthContext = createContext(null);
+import { useEffect, useState } from "react";
+import api from "../utils/api";
+import { AuthContext } from "./useAuth";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check if already logged in on page load
-    api.get("/auth/me")
-      .then((res) => setUser(res.data.user || null))
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
+    async function loadUser() {
+      try {
+        const response = await api.get("/auth/me");
+        // Someone may have signed in while this slow answer was on its way, so keep that user
+        setUser((currentUser) => currentUser ?? response.data.user);
+      } catch {
+        // Visitors can still read everything, so the page carries on as signed out
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadUser();
   }, []);
 
-  if (loading) return null;
+  async function signOut() {
+    await api.post("/auth/logout");
+    setUser(null);
+  }
 
   return (
-    <AuthContext.Provider value={{ user, setUser }}>
+    <AuthContext.Provider value={{ user, setUser, isLoading, signOut }}>
       {children}
     </AuthContext.Provider>
   );

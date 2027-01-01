@@ -1,142 +1,85 @@
-import { useState, useEffect, useContext } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { AuthContext } from "../context/AuthContext";
+import { Link, useSearchParams } from "react-router-dom";
+import Button from "../components/Button";
+import DashboardPost from "../components/DashboardPost";
+import EmptyState from "../components/EmptyState";
+import ErrorMessage from "../components/ErrorMessage";
+import LoadingSkeleton from "../components/LoadingSkeleton";
+import MyComments from "../components/MyComments";
+import MyPosts from "../components/MyPosts";
+import { useApiData } from "../hooks/useApiData";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
-import Navbar from "../components/Navbar";
-import api from "../utils/axios";
-import "./Dashboard.css";
+const TABS = [
+  { name: "posts", label: "My posts", path: "/users/me/blogs" },
+  { name: "comments", label: "Comments", path: "/users/me/comments" },
+  { name: "liked", label: "Liked", path: "/users/me/liked" },
+  { name: "saved", label: "Saved", path: "/users/me/saved" },
+];
 
-const TABS = ["My Blogs", "My Comments", "Liked Posts"];
+function DashboardTabs({ currentTab }) {
+  return (
+    <nav aria-label="Dashboard" className="flex flex-wrap gap-2 border-b border-line pb-4">
+      {TABS.map((tab) => {
+        const isCurrent = tab.name === currentTab.name;
+        return (
+          <Link
+            key={tab.name}
+            to={`/dashboard?tab=${tab.name}`}
+            aria-current={isCurrent ? "page" : undefined}
+            className={`flex min-h-9 items-center rounded-full border px-4 py-1 text-sm font-medium ${
+              isCurrent ? "border-accent bg-accent text-on-accent" : "border-field hover:bg-surface"
+            }`}
+          >
+            {tab.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function PostList({ blogs, emptyTitle }) {
+  if (blogs.length === 0) {
+    return (
+      <EmptyState title={emptyTitle}>
+        <Button to="/">Find a post to read</Button>
+      </EmptyState>
+    );
+  }
+  return (
+    <ul className="space-y-3">
+      {blogs.map((blog) => (
+        <DashboardPost key={blog._id} blog={blog} />
+      ))}
+    </ul>
+  );
+}
+
+function TabContent({ tabName, data }) {
+  if (tabName === "posts") return <MyPosts blogs={data.blogs} />;
+  if (tabName === "comments") return <MyComments comments={data.comments} />;
+  if (tabName === "liked") {
+    return <PostList blogs={data.blogs} emptyTitle="You have not liked any posts yet" />;
+  }
+  return <PostList blogs={data.blogs} emptyTitle="You have not saved any posts yet" />;
+}
 
 export default function Dashboard() {
-  const { user } = useContext(AuthContext);
-  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const currentTab = TABS.find((tab) => tab.name === searchParams.get("tab")) ?? TABS[0];
+  const { data, error, isLoading, reload } = useApiData(currentTab.path);
+  useDocumentTitle(`Dashboard, ${currentTab.label.toLowerCase()}`);
 
-  const [tab, setTab] = useState("My Blogs");
-  const [blogs, setBlogs] = useState([]);
-  const [comments, setComments] = useState([]);
-  const [liked, setLiked] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!user) { navigate("/signin"); return; }
-    loadTab(tab);
-  }, [tab, user]);
-
-  const loadTab = async (which) => {
-    setLoading(true);
-    setError("");
-    try {
-      if (which === "My Blogs") {
-        const { data } = await api.get("/users/me/blogs");
-        setBlogs(data.blogs || []);
-      } else if (which === "My Comments") {
-        const { data } = await api.get("/users/me/comments");
-        setComments(data.comments || []);
-      } else {
-        const { data } = await api.get("/users/me/liked");
-        setLiked(data.blogs || []);
-      }
-    } catch {
-      setError("Failed to load data.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDelete = async (blogId) => {
-    if (!confirm("Delete this blog?")) return;
-    try {
-      await api.delete(`/blogs/${blogId}`);
-      setBlogs((prev) => prev.filter((b) => b._id !== blogId));
-    } catch {
-      setError("Failed to delete blog.");
-    }
-  };
-
-  if (!user) return null;
+  const isReady = !isLoading && !error;
 
   return (
-    <div className="page">
-      <Navbar />
-      <div className="dashboard-wrap">
-        <h1 className="dashboard-title">Your Dashboard</h1>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <h1 className="text-3xl font-semibold">Dashboard</h1>
+      <DashboardTabs currentTab={currentTab} />
 
-        <div className="dashboard-tabs">
-          {TABS.map((t) => (
-            <button
-              key={t}
-              className={`dashboard-tab ${tab === t ? "active" : ""}`}
-              onClick={() => setTab(t)}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-
-        {error && <div className="auth-error">{error}</div>}
-
-        {loading ? (
-          <div className="loader-wrap"><div className="loader" /></div>
-        ) : (
-          <>
-            {tab === "My Blogs" && (
-              <div className="dash-list">
-                {blogs.length === 0 && <p className="dash-empty">You haven't written any blogs yet.</p>}
-                {blogs.map((blog) => (
-                  <div key={blog._id} className="dash-item">
-                    {blog.coverImageURL && (
-                      <img src={blog.coverImageURL} alt="" className="dash-thumb" />
-                    )}
-                    <div className="dash-item-body">
-                      <Link to={`/blog/${blog._id}`} className="dash-item-title">{blog.title}</Link>
-                      <p className="dash-item-excerpt">
-                        {blog.body.length > 90 ? blog.body.slice(0, 90) + "…" : blog.body}
-                      </p>
-                    </div>
-                    <div className="dash-item-actions">
-                      <Link to={`/blog/edit/${blog._id}`} className="dash-edit-btn">Edit</Link>
-                      <button className="dash-delete-btn" onClick={() => handleDelete(blog._id)}>Delete</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {tab === "My Comments" && (
-              <div className="dash-list">
-                {comments.length === 0 && <p className="dash-empty">You haven't commented on anything yet.</p>}
-                {comments.map((c) => (
-                  <div key={c._id} className="dash-comment-item">
-                    <p className="dash-comment-text">"{c.content}"</p>
-                    <Link to={`/blog/${c.blogId?._id}`} className="dash-comment-link">
-                      on {c.blogId?.title || "a blog"}
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {tab === "Liked Posts" && (
-              <div className="dash-list">
-                {liked.length === 0 && <p className="dash-empty">You haven't liked any posts yet.</p>}
-                {liked.map((blog) => (
-                  <div key={blog._id} className="dash-item">
-                    {blog.coverImageURL && (
-                      <img src={blog.coverImageURL} alt="" className="dash-thumb" />
-                    )}
-                    <div className="dash-item-body">
-                      <Link to={`/blog/${blog._id}`} className="dash-item-title">{blog.title}</Link>
-                      <span className="dash-item-author">by {blog.createdBy?.fullName || "Unknown"}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+      {isLoading && <LoadingSkeleton variant="list" />}
+      {!isLoading && <ErrorMessage message={error} onRetry={reload} />}
+      {isReady && <TabContent tabName={currentTab.name} data={data} />}
     </div>
   );
 }

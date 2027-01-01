@@ -1,236 +1,103 @@
-import { useState, useEffect, useContext } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { AuthContext } from "../context/AuthContext";
-import Navbar from "../components/Navbar";
-import api from "../utils/axios";
-import "./BlogDetail.css";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import BlogLoadProblem from "../components/BlogLoadProblem";
+import CommentSection from "../components/CommentSection";
+import LoadingSkeleton from "../components/LoadingSkeleton";
+import MarkdownView from "../components/MarkdownView";
+import PostActions from "../components/PostActions";
+import PostHeader from "../components/PostHeader";
+import PostOwnerActions from "../components/PostOwnerActions";
+import PostSummary from "../components/PostSummary";
+import RelatedPosts from "../components/RelatedPosts";
+import { useApiData } from "../hooks/useApiData";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { usePageAccent } from "../hooks/usePageAccent";
+import { markAsRead } from "../utils/readPosts";
 
-const Avatar = ({ name, url }) => {
-  if (url) return <img src={url} alt={name} className="avatar-img" />;
-  const initials = name?.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2) || "?";
-  return <span className="avatar-initials">{initials}</span>;
-};
+// "Published" or "Changes saved", sent along by the page that saved the post
+function SavedNotice() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [notice] = useState(location.state?.notice);
 
-const formatDate = (iso) =>
-  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  // Without this, reloading the page or coming back to it would show the message again
+  useEffect(() => {
+    if (notice) navigate(".", { replace: true, state: null });
+  }, [notice, navigate]);
+
+  if (!notice) return null;
+  return (
+    <p role="status" className="mb-6 font-medium text-ink">
+      {notice}
+    </p>
+  );
+}
+
+function PostPage({ blogPage }) {
+  const { blog, isLiked, isSaved } = blogPage;
+  const [comments, setComments] = useState(blogPage.comments);
+  useDocumentTitle(blog.title);
+  usePageAccent(blog.coverImage?.colour);
+
+  useEffect(() => {
+    markAsRead(blog._id);
+  }, [blog._id]);
+
+  function addComment(newComment) {
+    setComments((currentComments) => [newComment, ...currentComments]);
+  }
+
+  function removeComment(commentId) {
+    setComments((currentComments) => currentComments.filter((comment) => comment._id !== commentId));
+  }
+
+  return (
+    <div className="min-w-0">
+      {/* One column on phones. On wide screens the actions move into the left column. */}
+      <article className="grid gap-y-8 lg:grid-cols-[minmax(9rem,1fr)_minmax(0,40rem)_minmax(0,1fr)] lg:gap-x-8">
+        <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+          <SavedNotice />
+          <PostHeader blog={blog} />
+        </div>
+
+        <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <PostActions
+            blog={blog}
+            initialIsLiked={isLiked}
+            initialIsSaved={isSaved}
+            commentsCount={comments.length}
+          />
+        </div>
+
+        <div className="grid min-w-0 gap-10 lg:col-start-2 lg:row-start-2">
+          <PostSummary blogId={blog._id} savedSummary={blog.summary} />
+          <MarkdownView>{blog.body}</MarkdownView>
+          <PostOwnerActions blog={blog} />
+          <CommentSection
+            blogId={blog._id}
+            comments={comments}
+            onCommentAdded={addComment}
+            onCommentDeleted={removeComment}
+          />
+        </div>
+      </article>
+
+      <RelatedPosts blogId={blog._id} />
+    </div>
+  );
+}
+
+function BlogDetailContent({ blogId }) {
+  const { data, error, status, isLoading, reload } = useApiData(`/blogs/${blogId}`);
+
+  if (isLoading) return <LoadingSkeleton variant="post" />;
+  if (error) return <BlogLoadProblem error={error} isMissing={status === 404} onRetry={reload} />;
+  return <PostPage blogPage={data} />;
+}
 
 export default function BlogDetail() {
   const { id } = useParams();
-  const { user } = useContext(AuthContext);
-  const navigate=useNavigate();
-  const [blog, setBlog] = useState(null);
-  const [comments, setComments] = useState([]);
-  const [content, setContent] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [liked, setLiked] = useState(false);
-  const [likesCount, setLikesCount] = useState(0);
-  const [summary, setSummary] = useState("");
-  const [summarizing, setSummarizing] = useState(false);
-  const [fixingGrammar, setFixingGrammar] = useState(false);
-  useEffect(() => {
-  async function fetchBlog() {
-    try {
-      const { data } = await api.get(`/blogs/${id}`);
 
-      setBlog(data.blog);
-      setComments(data.comments);
-      setLikesCount(data.blog.likes?.length || 0);
-      if (user) setLiked(data.blog.likes?.some((uid) => uid === user._id) || false);
-    } catch (err) {
-      setError(err.response?.data?.error || "Failed to load blog.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  fetchBlog();
-}, [id]);
-
-  const handleComment = async (e) => {
-    e.preventDefault();
-    if (!content.trim()) return;
-    setSubmitting(true);
-    try {
-      const { data } = await api.post(`/comments/${id}`, { content });
-
-      setComments((prev) => [data.comment, ...prev]);
-      setContent("");
-    } catch (err) {
-      setError(err.response?.data?.error || "Failed to post comment.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-  const handleLike = async () => {
-    if (!user) { navigate("/signin"); return; }
-    try {
-      const { data } = await api.post(`/blogs/${id}/like`);
-      setLiked(data.liked);
-      setLikesCount(data.likesCount);
-    } catch {
-      // silently ignore — non-critical action
-    }
-  };
-
-  const handleSummarize = async () => {
-    setSummarizing(true);
-    try {
-      const { data } = await api.post(`/ai/summarize/${id}`);
-      setSummary(data.summary);
-    } catch (err) {
-      setError(err.response?.data?.error || "Failed to summarize blog.");
-    } finally {
-      setSummarizing(false);
-    }
-  };
-
-  const handleGrammarFix = async () => {
-    setFixingGrammar(true);
-    try {
-      const { data } = await api.post(`/ai/grammar-fix/${id}`);
-      setBlog(data.blog);
-    } catch (err) {
-      setError(err.response?.data?.error || "Failed to fix grammar.");
-    } finally {
-      setFixingGrammar(false);
-    }
-  };
-
-  const handleDeleteBlog = async(e)=>{
-    e.preventDefault();
-    try {
-      await api.delete(`/blogs/${id}`);
-      navigate("/");
-    }
-    catch(err) {
-      setError(err.response?.data?.error || "Failed to delete post.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  if (loading) return (
-    <div className="page">
-      <Navbar />
-      <div className="loader-wrap"><div className="loader" /></div>
-    </div>
-  );
-  if(error) return (
-    <div className="page">
-      <Navbar />
-      <div className="not-found">{error}</div>
-    </div>
-  );
-  if (!blog) return (
-    <div className="page">
-      <Navbar />
-      <div className="not-found">Blog not found.</div>
-    </div>
-  );
-
-  return (
-    <div className="page">
-      <Navbar />
-      <div className="blog-wrap">
-
-        {/* Cover image */}
-        {blog.coverImageURL && (
-          <div className="blog-cover-wrap">
-            <img src={blog.coverImageURL} alt={blog.title} className="blog-cover" />
-          </div>
-        )}
-
-        {/* Title + meta */}
-        <div className="blog-header">
-          <h1 className="blog-title">{blog.title}</h1>
-          <div className="blog-meta">
-            <Avatar name={blog.createdBy?.fullName} url={blog.createdBy?.profileImageURL} />
-            
-            <span className="meta-name">{blog.createdBy?.fullName}</span>
-            <span className="meta-dot">·</span>
-            <span className="meta-date">{formatDate(blog.createdAt)}</span>
-            {user && (blog.createdBy?._id === user._id || user.role?.toString()==="ADMIN") && (
-              <div className="delete-blog">
-                <button className="delete-blog-button" onClick={handleDeleteBlog}>delete</button>
-              </div>
-            )}
-          </div>
-
-          {/* Action buttons */}
-          <div className="blog-actions">
-            <button className={`like-btn ${liked ? "liked" : ""}`} onClick={handleLike}>
-              {liked ? "♥" : "♡"} {likesCount}
-            </button>
-            <button className="ai-btn" onClick={handleSummarize} disabled={summarizing}>
-              {summarizing ? "Summarizing…" : "Summarize"}
-            </button>
-            {user && blog.createdBy?._id === user._id && (
-              <button className="ai-btn" onClick={handleGrammarFix} disabled={fixingGrammar}>
-                {fixingGrammar ? "Fixing…" : "Fix Grammar"}
-              </button>
-            )}
-            {user && blog.createdBy?._id === user._id && (
-              <button className="edit-btn" onClick={() => navigate(`/blog/edit/${id}`)}>
-                Edit
-              </button>
-            )}
-          </div>
-
-          {summary && (
-            <div className="ai-summary-box">
-              <strong>Summary:</strong>
-              <p>{summary}</p>
-            </div>
-          )}
-        </div>
-
-        {/* Body */}
-        <div className="blog-body">
-          <p>{blog.body}</p>
-        </div>
-
-        <hr className="blog-divider" />
-
-        {/* Comments */}
-        <div className="comments-section">
-          <h2 className="comments-title">Comments ({comments.length})</h2>
-
-          {user && (
-            <form onSubmit={handleComment} className="comment-form">
-              <input
-                type="text"
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Write a comment…"
-                className="comment-input"
-              />
-              <button type="submit" className="comment-btn" disabled={submitting}>
-                {submitting ? "Posting…" : "Post"}
-              </button>
-            </form>
-          )}
-
-          {error && <div className="auth-error" style={{ marginTop: "0.75rem" }}>{error}</div>}
-
-          <div className="comment-list">
-            {comments.length === 0 && (
-              <p className="no-comments">No comments yet. Be the first.</p>
-            )}
-            {comments.map((c) => (
-              <div key={c._id} className="comment">
-                <Avatar name={c.createdBy?.fullName} url={c.createdBy?.profileImageURL} />
-                <div className="comment-content">
-                  <span className="comment-author">{c.createdBy?.fullName}</span>
-                  <p className="comment-text">{c.content}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-      </div>
-    </div>
-  );
+  // The key clears everything from the last post when a related one is opened
+  return <BlogDetailContent key={id} blogId={id} />;
 }

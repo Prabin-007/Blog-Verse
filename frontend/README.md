@@ -1,16 +1,32 @@
-# React + Vite
+# Blog Verse frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19, Vite, React Router and Tailwind CSS.
 
-Currently, two official plugins are available:
+## Run it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Start the backend on port 8000.
+2. In this folder, run `npm install` and then `npm run dev`.
 
-## React Compiler
+Vite forwards every `/api` request to the backend, so no API address is needed.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+To show the Google button, put `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`, with the same value as the backend's `GOOGLE_CLIENT_ID`. Without it the button is hidden.
 
-## Expanding the ESLint configuration
+## Folders
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+| Folder | What is in it |
+|---|---|
+| `src/pages` | One file for each page. The routes are in `src/App.jsx`. |
+| `src/components` | Parts that pages share |
+| `src/context` | The signed-in user and the light or dark theme |
+| `src/hooks` | Page title and page colour |
+| `src/utils` | API requests, colours, dates and read posts |
+
+Colours and fonts are set once, in `src/index.css`.
+
+## Deploy to Vercel
+
+Before the first deploy, replace `YOUR-RENDER-URL` in `vercel.json` with the address of your backend on Render. Keep the `/api` rule above the other one.
+
+## Check it
+
+`npm run lint` and `npm run build`
