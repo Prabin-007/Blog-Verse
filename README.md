@@ -245,6 +245,16 @@ Set the root directory to `frontend` and the framework to Vite. Then put your Re
 
 The order matters. The second rule sends every other address to the React app, so refreshing a page works.
 
+### Replacing version 1 without breaking it
+
+Version 2 uses a new API and a new database, so version 1 pages cannot talk to it. Run both side by side until version 2 is tested.
+
+1. Push the `v2` branch. Then create a second Render web service from it, and leave the version 1 service alone.
+2. Put the new service's address into `frontend/vercel.json` on the `v2` branch and push again. Vercel makes a preview address for the branch.
+3. Set `FRONTEND_URL` on the new service to the preview address, and test there.
+4. When everything works, change `FRONTEND_URL` to the real address, set the new Render service to deploy from `main`, and merge `v2` into `main`.
+5. Keep the version 1 service for a few days in case you need to go back, then delete it.
+
 ### Finding TRUSTED_PROXY_COUNT
 
 Requests pass through several servers before they reach the backend. Each one adds an address to the `X-Forwarded-For` list. If the count is too low, all visitors share the same rate limits. If it is too high, a visitor can fake their address.
