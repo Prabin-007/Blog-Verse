@@ -1,28 +1,25 @@
 const Blog = require("../models/Blog");
-const { summarizeText, fixGrammar } = require("../services/geminiService");
+const aiService = require("../services/aiService");
+const { getBlog } = require("../services/blogService");
+const { clearOneBlog } = require("../services/cacheService");
 
-// Anyone can summarize any blog
+// Made once per post, then shown to every reader until the post is edited
 const summarizeBlog = async (req, res) => {
-  const blog = await Blog.findById(req.params.id);
-  if (!blog) return res.status(404).json({ error: "Blog not found" });
+  const blog = await getBlog(req.params.id);
+  if (blog.summary) return res.json({ summary: blog.summary });
 
-  const summary = await summarizeText(blog.body);
-  return res.json({ summary });
+  const summary = await aiService.summarizeText(blog.body);
+
+  // Matching the body avoids saving a summary of text that was edited in the meantime
+  await Blog.updateOne({ _id: blog._id, body: blog.body }, { summary }, { timestamps: false });
+  await clearOneBlog(blog._id);
+  res.json({ summary });
 };
 
-// Only the blog owner can run + apply grammar fix
-const grammarFixBlog = async (req, res) => {
-  const blog = await Blog.findById(req.params.id).populate("createdBy","fullName profileImageURL");
-  if (!blog) return res.status(404).json({ error: "Blog not found" });
-
-  const isOwner = blog.createdBy._id.toString() === req.user._id.toString();
-  if (!isOwner) return res.status(403).json({ error: "Not authorized" });
-
-  const corrected = await fixGrammar(blog.body);
-  blog.body = corrected;
-  await blog.save();
-
-  return res.json({ message: "Grammar corrected", blog });
+// Only suggests. The writer decides in the editor whether to use it.
+const suggestGrammar = async (req, res) => {
+  const suggestion = await aiService.fixGrammar(req.body.text);
+  res.json({ suggestion });
 };
 
-module.exports = { summarizeBlog, grammarFixBlog };
+module.exports = { summarizeBlog, suggestGrammar };

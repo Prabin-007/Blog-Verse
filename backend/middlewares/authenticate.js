@@ -1,28 +1,17 @@
-const { validateToken } = require("../services/tokenService");
+const AppError = require("../utils/AppError");
+const { COOKIE_NAME, findSessionUser } = require("../services/sessionService");
 
-// Attaches req.user if token is valid — used globally
-const attachUser = (req, res, next) => {
-  const token = req.cookies?.token;
-  if (!token) return next();
-  try {
-    req.user = validateToken(token);
-  } catch (_) {
-    // invalid/expired token — just ignore, req.user stays undefined
-  }
-  return next();
+// Runs on every request and sets req.user when the visitor is signed in
+const attachUser = async (req, res, next) => {
+  const token = req.cookies[COOKIE_NAME];
+  if (token) req.user = await findSessionUser(token);
+  next();
 };
 
-// Hard guard — call this on routes that require login
+// Add this to routes that need a signed-in user
 const requireAuth = (req, res, next) => {
-  if (!req.user) return res.status(401).json({ error: "Login required" });
-  return next();
+  if (!req.user) throw new AppError(401, "Sign in to continue");
+  next();
 };
 
-// Hard guard — call this on routes that require ADMIN role
-const requireAdmin = (req, res, next) => {
-  if (!req.user || req.user.role !== "ADMIN")
-    return res.status(403).json({ error: "Admins only" });
-  return next();
-};
-
-module.exports = { attachUser, requireAuth, requireAdmin };
+module.exports = { attachUser, requireAuth };

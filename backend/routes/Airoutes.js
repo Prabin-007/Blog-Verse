@@ -1,10 +1,14 @@
 const { Router } = require("express");
 const { requireAuth } = require("../middlewares/authenticate");
-const { summarizeBlog, grammarFixBlog } = require("../controllers/Aicontroller");
+const { aiLimiter } = require("../middlewares/rateLimiters");
+const { validateBody, validateId } = require("../middlewares/validate");
+const { grammarSchema } = require("../validation/blogSchemas");
+const { summarizeBlog, suggestGrammar } = require("../controllers/aiController");
 
 const router = Router();
+router.param("id", validateId);
 
-router.post("/summarize/:id",   requireAuth, summarizeBlog);  // any signed-in user
-router.post("/grammar-fix/:id", requireAuth, grammarFixBlog); // owner only
+router.post("/summary/:id", requireAuth, aiLimiter, summarizeBlog);
+router.post("/grammar", requireAuth, validateBody(grammarSchema), aiLimiter, suggestGrammar);
 
 module.exports = router;
