@@ -14,4 +14,10 @@ const requireAuth = (req, res, next) => {
   next();
 };
 
-module.exports = { attachUser, requireAuth };
+// Add this after requireAuth to routes that only an admin may use
+const requireAdmin = (req, res, next) => {
+  if (req.user.role !== "ADMIN") throw new AppError(403, "Only an admin can open this");
+  next();
+};
+
+module.exports = { attachUser, requireAuth, requireAdmin };

@@ -9,6 +9,7 @@ const blogRoutes = require("./routes/blogRoutes");
 const commentRoutes = require("./routes/commentRoutes");
 const userRoutes = require("./routes/userRoutes");
 const aiRoutes = require("./routes/aiRoutes");
+const adminRoutes = require("./routes/adminRoutes");
 
 const app = express();
 
@@ -26,21 +27,7 @@ app.use("/api/blogs", blogRoutes);
 app.use("/api/comments", commentRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/ai", aiRoutes);
-
-// TEMPORARY: shows the right TRUSTED_PROXY_COUNT. Remove it once the value is set.
-app.get("/api/proxy-count", (req, res) => {
-  const addresses = (req.headers["x-forwarded-for"] || "").split(",").map((address) => address.trim());
-  // Vercel puts the visitor's address in this header
-  const visitor = (req.headers["x-vercel-forwarded-for"] || "").split(",")[0].trim();
-  const position = visitor ? addresses.lastIndexOf(visitor) : -1;
-
-  res.json({
-    suggestedCount: position === -1 ? "not found" : addresses.length - position,
-    addressesInList: addresses.length,
-    currentCount: app.get("trust proxy"),
-    currentCountIsRight: Boolean(visitor) && req.ip === visitor,
-  });
-});
+app.use("/api/admin", adminRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

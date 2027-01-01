@@ -259,18 +259,14 @@ Version 2 uses a new API and a new database, so version 1 pages cannot talk to i
 
 Requests pass through several servers before they reach the backend. Each one adds an address to the `X-Forwarded-For` list. If the count is too low, all visitors share the same rate limits. If it is too high, a visitor can fake their address.
 
-1. Add this temporary route to `backend/app.js`, above `app.use(notFound)`, and deploy it:
+1. Make yourself an admin (see below) and sign in on the Vercel address of the site.
+2. Open `/api/admin/proxy-count` on that same address, not on the Render address.
+3. Set `TRUSTED_PROXY_COUNT` on Render to the `suggestedCount` it shows, and let Render redeploy.
+4. Open the page again. `currentCountIsRight` should be `true`.
 
-   ```js
-   app.get("/api/my-address", (req, res) => {
-     res.json({ seen: req.ip, list: req.headers["x-forwarded-for"] });
-   });
-   ```
+### Making someone an admin
 
-2. Open `https://YOUR-VERCEL-ADDRESS/api/my-address`, and look up your own public IP address on any "what is my IP" site.
-3. Find your address in `list`. Count from it to the end of the list, including your own. For `yours, a, b` the count is 3.
-4. Set `TRUSTED_PROXY_COUNT` to that number, redeploy, and check that `seen` is now your address.
-5. Remove the temporary route.
+In MongoDB Atlas, open the `users` collection of the `blogverse_v2` database, find the person by email, and change `role` from `USER` to `ADMIN`. It works at once. An admin can delete any post or comment and open the pages under `/api/admin`. There is no way to become an admin through the website, on purpose.
 
 ---
 
