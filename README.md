@@ -270,6 +270,17 @@ In MongoDB Atlas, open the `users` collection of the `blogverse_v2` database, fi
 
 ---
 
+## Future upgrades
+
+- Stronger limits against spam and automated requests
+- Email confirmation for new accounts
+- Extra browser security headers
+- Account deletion and "sign out everywhere"
+- More admin tools
+- Personal recommendations with MongoDB Atlas Vector Search
+
+---
+
 ## Author
 
 Prabin Prasad — [github.com/Prabin-007](https://github.com/Prabin-007)
